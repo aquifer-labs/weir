@@ -3,6 +3,7 @@
 name = "weir-cli"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Weir - measure and bound what flows into an agent's context"

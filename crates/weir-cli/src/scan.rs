@@ -112,6 +112,7 @@ fn jsonl_files(root: &Path) -> Vec<PathBuf> {
 
 /// Token cost of a tool result, counting image blocks at the flat cap rather
 /// than by the size of their encoded payload.
+#[optimize(speed)]
 fn result_tokens(content: &Value) -> u64 {
     match content {
         Value::String(s) => (s.len() / CHARS_PER_TOKEN) as u64,
@@ -266,6 +267,7 @@ fn parse_codex(path: &Path) -> Result<(Vec<Event>, u64, u64, u64)> {
 
 /// Pressure = tokens of a result multiplied by the number of model turns that
 /// come after it and therefore re-read it.
+#[optimize(speed)]
 fn accumulate(events: &[Event], tools: &mut HashMap<String, ToolStat>) -> u64 {
     let total_turns = events
         .iter()

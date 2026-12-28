@@ -18,6 +18,7 @@ use std::io::Read;
 
 use crate::config;
 use crate::gate::trim;
+use crate::livelock::{self, Decision};
 use crate::policy;
 use crate::shape::{Limits, shape};
 
@@ -40,6 +41,7 @@ fn log_path(explicit: Option<std::path::PathBuf>) -> std::path::PathBuf {
     })
 }
 
+#[optimize(speed)]
 fn approx_tokens(v: &Value) -> u64 {
     let s = match v {
         Value::String(s) => s.len(),
@@ -117,6 +119,52 @@ pub fn run(args: HookArgs) -> Result<()> {
                     }})
                 );
                 return Ok(());
+            }
+
+            let session_id = payload
+                .get("session_id")
+                .and_then(Value::as_str)
+                .unwrap_or("default");
+            let harness = payload
+                .get("harness")
+                .and_then(Value::as_str)
+                .unwrap_or("weir");
+            let state_path = livelock::default_state_path();
+            let mut st = livelock::load_state(&state_path);
+            let receipt = st.check_tool(
+                session_id,
+                tool,
+                &input,
+                harness,
+                &cfg.livelock,
+                approx_tokens(&input),
+            );
+            livelock::save_state(&state_path, &st);
+            if receipt.decision != Decision::Allow && receipt.decision != Decision::Noop {
+                livelock::append_receipt(&livelock::default_receipt_path(&cfg.livelock), &receipt);
+                record(
+                    &log,
+                    &json!({
+                        "event": "PreToolUse",
+                        "tool": tool,
+                        "rule": receipt.rule,
+                        "note": receipt.reason,
+                        "enforced": args.enforce && receipt.suppressed,
+                        "suppressed": receipt.suppressed,
+                        "signature_hash": receipt.signature_hash,
+                    }),
+                );
+                if receipt.decision == Decision::Break && args.enforce {
+                    println!(
+                        "{}",
+                        json!({"hookSpecificOutput": {
+                            "hookEventName": "PreToolUse",
+                            "permissionDecision": "deny",
+                            "permissionDecisionReason": format!("weir/{}: {}", receipt.rule, receipt.reason)
+                        }})
+                    );
+                    return Ok(());
+                }
             }
 
             let limits = Limits {
@@ -210,6 +258,46 @@ pub fn run(args: HookArgs) -> Result<()> {
                             }),
                         );
                     }
+                }
+            }
+            println!("{{}}");
+        }
+        "PreCompact" | "Compact" => {
+            let session_id = payload
+                .get("session_id")
+                .and_then(Value::as_str)
+                .unwrap_or("default");
+            let harness = payload
+                .get("harness")
+                .and_then(Value::as_str)
+                .unwrap_or("weir");
+            let state_path = livelock::default_state_path();
+            let mut st = livelock::load_state(&state_path);
+            let receipt = st.check_compaction(session_id, harness, &cfg.livelock);
+            livelock::save_state(&state_path, &st);
+            if receipt.decision != Decision::Allow && receipt.decision != Decision::Noop {
+                livelock::append_receipt(&livelock::default_receipt_path(&cfg.livelock), &receipt);
+                record(
+                    &log,
+                    &json!({
+                        "event": event,
+                        "tool": "compact",
+                        "rule": receipt.rule,
+                        "note": receipt.reason,
+                        "enforced": args.enforce && receipt.suppressed,
+                        "suppressed": receipt.suppressed,
+                    }),
+                );
+                if receipt.decision == Decision::Break && args.enforce {
+                    println!(
+                        "{}",
+                        json!({"hookSpecificOutput": {
+                            "hookEventName": event,
+                            "permissionDecision": "deny",
+                            "permissionDecisionReason": format!("weir/{}: {}", receipt.rule, receipt.reason)
+                        }})
+                    );
+                    return Ok(());
                 }
             }
             println!("{{}}");

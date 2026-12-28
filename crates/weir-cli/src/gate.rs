@@ -28,11 +28,13 @@ pub struct Trimmed {
     pub after_tokens: u64,
 }
 
+#[optimize(speed)]
 fn tokens_of(s: &str) -> u64 {
     (s.len() / 4) as u64
 }
 
 /// True if this output should pass through untouched regardless of size.
+#[optimize(speed)]
 fn must_pass_whole(s: &str) -> bool {
     ERROR_MARKERS.iter().any(|m| s.contains(m))
 }
@@ -44,6 +46,7 @@ fn must_pass_whole(s: &str) -> bool {
 /// lines live. The marker is not decoration — it tells the agent the output is
 /// incomplete so it can narrow the command instead of reasoning from a fragment
 /// it believes is whole.
+#[optimize(speed)]
 pub fn trim(
     text: &str,
     budget_tokens: u64,

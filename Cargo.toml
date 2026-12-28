@@ -4,8 +4,9 @@ resolver = "2"
 members = ["crates/weir-cli"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
+rust-version = "1.101"
 license = "Apache-2.0"
 repository = "https://github.com/aquifer-labs/weir"
 
@@ -16,3 +17,6 @@ serde_json = "=1.0.151"
 anyhow = "=1.0.104"
 walkdir = "=2.5.0"
 toml = "=1.1.4"
+
+[profile.release]
+trim-paths = "object"

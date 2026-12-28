@@ -16,6 +16,7 @@ pub struct Config {
     pub shape: Shape,
     pub gate: Gate,
     pub policy: Policy,
+    pub livelock: Livelock,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +41,27 @@ pub struct Policy {
     pub deny_sql: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Livelock {
+    pub enabled: bool,
+    pub max_repeated_calls: u32,
+    pub window_turns: usize,
+    pub max_compactions_in_window: u32,
+    pub receipt_log: Option<String>,
+}
+
+impl Default for Livelock {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            max_repeated_calls: 3,
+            window_turns: 12,
+            max_compactions_in_window: 3,
+            receipt_log: None,
+        }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -54,6 +76,7 @@ impl Default for Config {
                 tail_lines: 40,
             },
             policy: Policy::default(),
+            livelock: Livelock::default(),
         }
     }
 }
@@ -66,6 +89,16 @@ struct FileConfig {
     shape: Option<ShapeFile>,
     gate: Option<GateFile>,
     policy: Option<PolicyFile>,
+    livelock: Option<LivelockFile>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct LivelockFile {
+    enabled: Option<bool>,
+    max_repeated_calls: Option<u32>,
+    window_turns: Option<usize>,
+    max_compactions_in_window: Option<u32>,
+    receipt_log: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -118,6 +151,23 @@ impl FileConfig {
             }
             if let Some(v) = &p.deny_sql {
                 c.policy.deny_sql = v.clone();
+            }
+        }
+        if let Some(l) = &self.livelock {
+            if let Some(v) = l.enabled {
+                c.livelock.enabled = v;
+            }
+            if let Some(v) = l.max_repeated_calls {
+                c.livelock.max_repeated_calls = v;
+            }
+            if let Some(v) = l.window_turns {
+                c.livelock.window_turns = v;
+            }
+            if let Some(v) = l.max_compactions_in_window {
+                c.livelock.max_compactions_in_window = v;
+            }
+            if let Some(v) = &l.receipt_log {
+                c.livelock.receipt_log = Some(v.clone());
             }
         }
     }

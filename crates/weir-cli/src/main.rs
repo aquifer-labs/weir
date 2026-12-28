@@ -12,6 +12,7 @@ mod doctor;
 mod gate;
 mod hook;
 mod init;
+mod livelock;
 mod policy;
 mod scan;
 mod shadow;
@@ -39,6 +40,8 @@ enum Command {
     Shadow(shadow::ShadowArgs),
     /// Check that the binary, the plugin and the hooks are in step
     Doctor(doctor::DoctorArgs),
+    /// Detect repeated tool-call livelocks and compaction thrashing
+    Livelock(livelock::LivelockArgs),
 }
 
 fn main() -> Result<()> {
@@ -48,5 +51,6 @@ fn main() -> Result<()> {
         Command::Hook(args) => hook::run(args),
         Command::Shadow(args) => shadow::run(args),
         Command::Doctor(args) => doctor::run(args),
+        Command::Livelock(args) => livelock::run(args),
     }
 }
